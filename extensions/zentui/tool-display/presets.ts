@@ -1,4 +1,5 @@
 import {
+	BASH_LIVE_PREVIEW_MODES,
 	BASH_OUTPUT_MODES,
 	BASH_SYNTAX_MODES,
 	BUILTIN_TOOL_NAMES,
@@ -89,6 +90,11 @@ export function normalizeToolDisplayConfig(value: unknown): ToolDisplayConfig {
 		searchOutputMode: choice(raw.searchOutputMode, SEARCH_OUTPUT_MODES, modes.searchOutputMode),
 		mcpOutputMode: choice(raw.mcpOutputMode, READ_OUTPUT_MODES, modes.mcpOutputMode),
 		bashOutputMode: choice(raw.bashOutputMode, BASH_OUTPUT_MODES, modes.bashOutputMode),
+		bashLivePreviewMode: choice(
+			raw.bashLivePreviewMode,
+			BASH_LIVE_PREVIEW_MODES,
+			d.bashLivePreviewMode,
+		),
 		// Unknown values fall back to semantic; presets never change this choice.
 		bashSyntax: choice(raw.bashSyntax, BASH_SYNTAX_MODES, "semantic"),
 		bashCommandPreviewLines: integer(raw.bashCommandPreviewLines, d.bashCommandPreviewLines, 0, 80),

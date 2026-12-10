@@ -195,6 +195,17 @@ to the original accent row. Explicit non-Bash shell paths use that same fallback
 (only default, `bash` and `sh` paths opt into Bash grammar). No arbitrary tool
 output is highlighted and no ownership/configuration/execution changes are made.
 
+## Bash live tail preview (`auto`)
+
+Adapted from the `@xzzpig/pi-tool-display` fork (0.2.0; MIT, xzzpig contributors
+and MasuRii): `bashOutputMode: "auto"` resolves through
+`resolveBashAutoOutputMode` (`bash-auto-mode.ts`) to `opencode` with a forced
+`tail` live preview while a command is partial or failed, and to `summary`
+after successful completion. Zentui-local divergence: the fork's default
+`bashLivePreviewMode` is `tail`; Zentui defaults to `head` so existing presets
+and recorded parity fixtures are unchanged, and `tail` is opt-in (forced only
+by `auto` while running). Completed-output previews always take from the head.
+
 ## Ownership and safety boundaries
 
 Default disabled/native delegates unchanged. Native provenance, stable renderer

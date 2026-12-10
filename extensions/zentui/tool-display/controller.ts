@@ -248,6 +248,7 @@ export function createToolDisplayController(
 				config.searchOutputMode,
 				config.mcpOutputMode,
 				config.bashOutputMode,
+				config.bashLivePreviewMode,
 				config.bashSyntax,
 				config.bashCommandPreviewLines,
 				config.previewLines,

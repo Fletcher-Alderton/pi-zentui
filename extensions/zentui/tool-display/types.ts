@@ -33,7 +33,9 @@ export type BashSyntaxMode = (typeof BASH_SYNTAX_MODES)[number];
 export const READ_OUTPUT_MODES = ["hidden", "summary", "preview"] as const;
 export const SEARCH_OUTPUT_MODES = ["hidden", "count", "preview"] as const;
 export const MCP_OUTPUT_MODES = READ_OUTPUT_MODES;
-export const BASH_OUTPUT_MODES = ["opencode", "summary", "preview"] as const;
+export const BASH_OUTPUT_MODES = ["opencode", "summary", "preview", "auto"] as const;
+export const BASH_LIVE_PREVIEW_MODES = ["tail", "head"] as const;
+export type BashLivePreviewMode = (typeof BASH_LIVE_PREVIEW_MODES)[number];
 export const DIFF_VIEW_MODES = ["auto", "split", "unified"] as const;
 export const DIFF_INDICATOR_MODES = ["bars", "classic", "none"] as const;
 export type DiffIndicatorMode = (typeof DIFF_INDICATOR_MODES)[number];
@@ -63,6 +65,8 @@ export interface ToolDisplayConfig {
 	searchOutputMode: (typeof SEARCH_OUTPUT_MODES)[number];
 	mcpOutputMode: OutputMode;
 	bashOutputMode: (typeof BASH_OUTPUT_MODES)[number];
+	/** Which end of partial Bash output a live preview shows while a command runs. */
+	bashLivePreviewMode: BashLivePreviewMode;
 	/** Command-row syntax colors: semantic lexical palette or the host highlighter. */
 	bashSyntax: BashSyntaxMode;
 	bashCommandPreviewLines: number;
@@ -95,6 +99,7 @@ export const DEFAULT_TOOL_DISPLAY_CONFIG: ToolDisplayConfig = {
 	searchOutputMode: "hidden",
 	mcpOutputMode: "hidden",
 	bashOutputMode: "opencode",
+	bashLivePreviewMode: "head",
 	bashSyntax: "semantic",
 	bashCommandPreviewLines: 1,
 	previewLines: 8,

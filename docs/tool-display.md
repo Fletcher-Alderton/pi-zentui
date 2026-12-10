@@ -136,6 +136,7 @@ and unrelated surfaces remain unchanged.
 | `previewLines`            | 8        | 1–80                              |
 | `bashCollapsedLines`      | 10       | 0–80 Bash output lines            |
 | `bashCommandPreviewLines` | 1        | 0–80 lines; 0 shows full command  |
+| `bashLivePreviewMode`     | head     | tail, head (partial Bash output)  |
 | `bashSyntax`              | semantic | semantic, pi                      |
 | `expandedPreviewMaxLines` | 4000     | 0–20000; 0 uses the safety cap    |
 | `diffViewMode`            | auto     | auto, split, unified              |
@@ -144,6 +145,17 @@ and unrelated surfaces remain unchanged.
 | `diffCollapsedLines`      | 24       | 4–240 visual rows                 |
 | `diffWordWrap`            | true     | boolean                           |
 | `showTruncationHints`     | false    | optional backend truncation hints |
+
+**Bash live tail preview (`auto`).** Setting `bashOutputMode` to `auto` — a
+Zentui-local mode adapted from the `@xzzpig/pi-tool-display` fork — streams a
+live _tail_ preview of the last `bashCollapsedLines` lines while a command is
+running (hint: `... (N earlier lines • Ctrl+O to expand)`), then collapses to
+the `summary` line count on successful completion. Failures keep the
+`opencode` collapse budget. Independently, `bashLivePreviewMode: "tail"` makes
+partial output tail-preview in the `opencode`/`preview` modes too; the default
+`head` preserves the upstream first-lines live preview, and completed output
+always previews from the head. No preset selects `auto`; set it explicitly in
+`/zentui tool-display` or in JSON.
 
 **Bash command preview** in `/zentui tool-display` limits how many command lines
 a collapsed Bash call shows; each line is cut at the current pane width, marked by a

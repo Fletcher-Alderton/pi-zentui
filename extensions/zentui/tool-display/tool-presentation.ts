@@ -39,6 +39,7 @@ import {
 	visibleWidth,
 } from "@earendil-works/pi-tui";
 import { ANSI_SGR_PATTERN } from "./ansi-utils.ts";
+import { resolveBashAutoOutputMode } from "./bash-auto-mode.ts";
 import { renderEditDiffResult, renderWriteDiffResult } from "./diff-renderer.ts";
 import { PresentationText as Text } from "./presentation-text.ts";
 import { record as toRecord } from "./presets.ts";
@@ -115,12 +116,17 @@ function formatExpandHint(theme: RenderTheme): string {
 	return theme.fg("muted", " • Ctrl+O to expand");
 }
 
-function formatTruncationHint(remaining: number, expanded: boolean, theme: RenderTheme): string {
+function formatTruncationHint(
+	remaining: number,
+	expanded: boolean,
+	theme: RenderTheme,
+	label = "more",
+): string {
 	if (remaining <= 0) {
 		return "";
 	}
 	const hint = expanded ? "" : " • Ctrl+O to expand";
-	return `\n${theme.fg("muted", `... (${remaining} more ${pluralize(remaining, "line")}${hint})`)}`;
+	return `\n${theme.fg("muted", `... (${remaining} ${label} ${pluralize(remaining, "line")}${hint})`)}`;
 }
 
 function buildPreviewText(
@@ -128,16 +134,29 @@ function buildPreviewText(
 	maxLines: number,
 	theme: RenderTheme,
 	expanded: boolean,
+	take: "head" | "tail" = "head",
 ): string {
 	if (lines.length === 0) {
 		return theme.fg("muted", "↳ (no output)");
 	}
 
-	const { shown, remaining } = previewLines(lines, maxLines);
+	let shown: string[];
+	let remaining: number;
+	let label = "more";
+	if (take === "tail") {
+		// Live partial Bash output: keep the most recent lines visible while
+		// streaming, and hint at the lines omitted from the head instead.
+		const limit = Math.max(0, maxLines);
+		shown = limit === 0 ? [] : lines.slice(-limit);
+		remaining = Math.max(0, lines.length - shown.length);
+		label = "earlier";
+	} else {
+		({ shown, remaining } = previewLines(lines, maxLines));
+	}
 	let text = shown
 		.map((line) => theme.fg("toolOutput", sanitizeAnsiForThemedOutput(line)))
 		.join("\n");
-	text += formatTruncationHint(remaining, expanded, theme);
+	text += formatTruncationHint(remaining, expanded, theme, label);
 	return text;
 }
 
@@ -591,7 +610,9 @@ function getBashPreviewLineLimit(
 		return getExpandedPreviewLineLimit(lines, config);
 	}
 
-	return config.bashOutputMode === "opencode" ? config.bashCollapsedLines : config.previewLines;
+	return config.bashOutputMode === "opencode" || config.bashOutputMode === "auto"
+		? config.bashCollapsedLines
+		: config.previewLines;
 }
 
 type ToolRenderInput = {
@@ -614,8 +635,9 @@ function renderBashPreviewWithHints(
 	theme: RenderTheme,
 	options: ToolRenderResultOptions,
 	details: BashToolDetails | undefined,
+	take: "head" | "tail" = "head",
 ): Text {
-	let preview = buildPreviewText(lines, maxLines, theme, options.expanded);
+	let preview = buildPreviewText(lines, maxLines, theme, options.expanded, take);
 	if (config.showTruncationHints) {
 		preview += formatBashTruncationHints(details, theme);
 	}
@@ -659,6 +681,7 @@ function renderBashLivePreview(
 		theme,
 		options,
 		details,
+		config.bashLivePreviewMode === "tail" ? "tail" : "head",
 	);
 }
 
@@ -1221,9 +1244,11 @@ export function renderBashDisplayResult(
 	context: ToolRenderContextLike,
 	getConfig: ConfigGetter,
 ): Text {
-	const config = getConfig();
 	const details = result.details as BashToolDetails | undefined;
 	const rawOutput = extractTextOutput(result);
+	// `auto` streams a live tail preview while running (or on error) and
+	// collapses to the summary line count after a successful completion.
+	const config = resolveBashAutoOutputMode(getConfig(), options, isToolError(result, context));
 
 	if (options.isPartial) {
 		return renderBashLivePreview(rawOutput, options, config, theme, details);

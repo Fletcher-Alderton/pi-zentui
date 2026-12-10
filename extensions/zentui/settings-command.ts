@@ -96,6 +96,7 @@ import { formatThinkingStatus, thinkingStatusLabels } from "./thinking-status.ts
 import type { ToolDisplayStatus } from "./tool-display/controller.ts";
 import { toolDisplayPresetPatch } from "./tool-display/presets.ts";
 import {
+	BASH_LIVE_PREVIEW_MODES,
 	BASH_OUTPUT_MODES,
 	BASH_SYNTAX_MODES,
 	BUILTIN_TOOL_NAMES,
@@ -1070,8 +1071,15 @@ const toolDisplayOptions: Array<{
 		key: "bashOutputMode",
 		label: "Bash output",
 		description:
-			"Opencode collapses; summary counts; preview shows lines. Native Bash needs Override Bash renderer consent.",
+			"Opencode collapses; summary counts; preview shows lines; auto tails live output while running, then summarizes. Native Bash needs Override Bash renderer consent.",
 		values: BASH_OUTPUT_MODES,
+	},
+	{
+		key: "bashLivePreviewMode",
+		label: "Bash live preview",
+		description:
+			"While a Bash command runs: tail shows the most recent lines, head the first lines. Auto output always tails while running.",
+		values: BASH_LIVE_PREVIEW_MODES,
 	},
 	{
 		key: "bashSyntax",
