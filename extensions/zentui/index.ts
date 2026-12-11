@@ -227,6 +227,10 @@ export type ZentuiHost = {
 export default function (pi: ExtensionAPI, host: ZentuiHost = {}) {
 	const state: FooterState = createInitialState(emptyGitStatus());
 	const sessionLifecycle = new SessionLifecycle();
+	// Rows restored during a session switch render before the new session's
+	// session_start fires; start generation 1 now so ownership and config
+	// gating already use the disk snapshot on those first renders.
+	sessionLifecycle.start();
 	const editorOwnerToken = Symbol("zentui-editor-owner");
 
 	// Unsupported OMP surfaces stay native; this runtime view is never written back.
@@ -243,7 +247,10 @@ export default function (pi: ExtensionAPI, host: ZentuiHost = {}) {
 					},
 				}
 			: config;
-	let currentConfig: PolishedTuiConfig = scopeConfig(structuredClone(defaultConfig));
+	// Start from the disk snapshot, not built-in defaults: rows restored during
+	// a session switch can render before session_start reloads the config,
+	// and their shell/wrapping is fixed at creation time.
+	let currentConfig: PolishedTuiConfig = scopeConfig(loadConfig());
 	// The controller treats a changed identity as "a save needs a rebuild".
 	let toolDisplayConfigKey: PolishedTuiConfig | undefined;
 	let toolDisplayConfigCurrent = false;
