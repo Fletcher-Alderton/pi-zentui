@@ -60,6 +60,7 @@ const toolDisplayRowLabels = [
 	"Diff indicators",
 	"Split minimum width",
 	"Diff collapsed lines",
+	"Rounded tool corners",
 	"Diff word wrap",
 	"Truncation hints",
 	"read renderer",

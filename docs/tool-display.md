@@ -137,6 +137,7 @@ and unrelated surfaces remain unchanged.
 | `bashCollapsedLines`      | 10       | 0–80 Bash output lines            |
 | `bashCommandPreviewLines` | 1        | 0–80 lines; 0 shows full command  |
 | `bashLivePreviewMode`     | head     | tail, head (partial Bash output)  |
+| `roundedCorners`          | false    | boolean; self-shell rounded cards |
 | `bashSyntax`              | semantic | semantic, pi                      |
 | `expandedPreviewMaxLines` | 4000     | 0–20000; 0 uses the safety cap    |
 | `diffViewMode`            | auto     | auto, split, unified              |
@@ -156,6 +157,17 @@ partial output tail-preview in the `opencode`/`preview` modes too; the default
 `head` preserves the upstream first-lines live preview, and completed output
 always previews from the head. No preset selects `auto`; set it explicitly in
 `/zentui tool-display` or in JSON.
+
+**Rounded corners.** `roundedCorners: true` switches owned tool rows to the
+self render shell: Zentui draws one rounded box around the call and result
+rows, filled with the same theme backgrounds the host box used
+(`toolPendingBg` while partial, `toolErrorBg` on failure, `toolSuccessBg`
+otherwise), so the colours that distinguish calls stay — only the corners
+round. The call component draws the top border, the result component closes
+the box at the bottom; while no result exists yet the call closes its own
+box. Hosts without `renderShell: "self"` support degrade to the rounded
+frame inside their standard box. Existing rows keep the shell they were
+created with, so reload after toggling.
 
 **Bash command preview** in `/zentui tool-display` limits how many command lines
 a collapsed Bash call shows; each line is cut at the current pane width, marked by a

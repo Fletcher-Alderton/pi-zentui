@@ -67,6 +67,8 @@ export interface ToolDisplayConfig {
 	bashOutputMode: (typeof BASH_OUTPUT_MODES)[number];
 	/** Which end of partial Bash output a live preview shows while a command runs. */
 	bashLivePreviewMode: BashLivePreviewMode;
+	/** Self-shell rounded cards with the host tool background colours; needs a Pi with renderShell "self". */
+	roundedCorners: boolean;
 	/** Command-row syntax colors: semantic lexical palette or the host highlighter. */
 	bashSyntax: BashSyntaxMode;
 	bashCommandPreviewLines: number;
@@ -100,6 +102,7 @@ export const DEFAULT_TOOL_DISPLAY_CONFIG: ToolDisplayConfig = {
 	mcpOutputMode: "hidden",
 	bashOutputMode: "opencode",
 	bashLivePreviewMode: "head",
+	roundedCorners: false,
 	bashSyntax: "semantic",
 	bashCommandPreviewLines: 1,
 	previewLines: 8,

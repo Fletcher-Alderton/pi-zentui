@@ -206,6 +206,18 @@ after successful completion. Zentui-local divergence: the fork's default
 and recorded parity fixtures are unchanged, and `tail` is opt-in (forced only
 by `auto` while running). Completed-output previews always take from the head.
 
+## Rounded tool corners (opt-in)
+
+`roundedCorners` is a Zentui-local divergence, off by default so every
+recorded parity domain above is unchanged while it is disabled. When enabled,
+owned rows use the public `renderShell: "self"` contract and a local wrapper
+(`rounded-frame.ts`) paints the host's own `toolPendingBg`/`toolErrorBg`/
+`toolSuccessBg` backgrounds inside rounded borders, mirroring the host's
+pending/error/success choice. Inspired by pi-tidy's rounded frames
+(MIT, Andy8647), with the fill pi-tidy omits restored. No execution, schema,
+or ownership changes; hosts without the self shell degrade to the frame
+inside their standard box.
+
 ## Ownership and safety boundaries
 
 Default disabled/native delegates unchanged. Native provenance, stable renderer

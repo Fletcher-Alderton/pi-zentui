@@ -1138,6 +1138,13 @@ const toolDisplayOptions: Array<{
 		values: ["4", "12", "24", "48", "120", "240"],
 	},
 	{
+		key: "roundedCorners",
+		label: "Rounded tool corners",
+		description:
+			'Self-shell tool cards with rounded corners and the theme tool backgrounds. Needs a Pi with renderShell "self"; reload to apply to new rows.',
+		values: featureStateValues,
+	},
+	{
 		key: "diffWordWrap",
 		label: "Diff word wrap",
 		description: "Wrap rather than clip long diff lines.",

@@ -95,6 +95,7 @@ export function normalizeToolDisplayConfig(value: unknown): ToolDisplayConfig {
 			BASH_LIVE_PREVIEW_MODES,
 			d.bashLivePreviewMode,
 		),
+		roundedCorners: raw.roundedCorners === true,
 		// Unknown values fall back to semantic; presets never change this choice.
 		bashSyntax: choice(raw.bashSyntax, BASH_SYNTAX_MODES, "semantic"),
 		bashCommandPreviewLines: integer(raw.bashCommandPreviewLines, d.bashCommandPreviewLines, 0, 80),

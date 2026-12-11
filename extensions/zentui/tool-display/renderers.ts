@@ -30,6 +30,7 @@ import type { ToolRenderers } from "./host-contract.ts";
 import { type PendingPreimages, projectPending } from "./pending.ts";
 import { PresentationText as Text } from "./presentation-text.ts";
 import { record } from "./presets.ts";
+import { markRoundedResult, roundedToolComponent, roundedToolState } from "./rounded-frame.ts";
 import {
 	extractTextOutputInfo,
 	sanitizeTerminalControls,
@@ -197,6 +198,22 @@ export function createToolDisplayRenderers(
 		showRtkCompactionHints: false,
 	});
 	const text = (value: string) => new Text(value, 0, 0);
+	const roundedEnabled = (): boolean => {
+		try {
+			return getConfig().roundedCorners === true;
+		} catch {
+			return false;
+		}
+	};
+	const roundedWrap = (
+		component: Component,
+		role: "call" | "result",
+		theme: Theme,
+		ctx: ToolDisplayRenderContext,
+	): Component =>
+		roundedEnabled()
+			? roundedToolComponent(component, role, theme, roundedToolState(ctx.state), ctx.outputPad)
+			: component;
 	const pendingCall = (
 		summary: string,
 		args: unknown,
@@ -242,7 +259,7 @@ export function createToolDisplayRenderers(
 	};
 	// Theme is supplied by the host at every callback, never taken from another surface/config.
 	return {
-		renderShell: "default",
+		renderShell: roundedEnabled() ? "self" : "default",
 		renderCall(args, theme, ctx) {
 			const { input, capped: callCapped } = displayCallInput(name, args, custom);
 			const build = (): Component => {
@@ -352,21 +369,30 @@ export function createToolDisplayRenderers(
 						return presentation.formatGenericToolCallLine(name, args, theme);
 				}
 			};
-			const component = build();
-			if (!callCapped) return component;
-			return {
-				invalidate() {
-					component.invalidate();
-				},
-				render(width) {
-					const safe = safeWidth(width);
-					if (!safe) return [];
-					return [...component.render(safe), truncateToWidth("… (call preview capped)", safe, "")];
-				},
-			};
+			const built = build();
+			const component: Component = callCapped
+				? {
+						invalidate() {
+							built.invalidate();
+						},
+						render(width: number) {
+							const safe = safeWidth(width);
+							if (!safe) return [];
+							return [...built.render(safe), truncateToWidth("… (call preview capped)", safe, "")];
+						},
+					}
+				: built;
+			return roundedWrap(component, "call", theme, ctx);
 		},
 		renderResult(result, options, theme, ctx) {
 			const cfg = config();
+			if (roundedEnabled()) {
+				markRoundedResult(
+					roundedToolState(ctx.state),
+					options,
+					ctx.isError === true || (result as { isError?: unknown }).isError === true,
+				);
+			}
 			const safe = result; // Full result/image/error identity remains available to host and execution.
 			let component: Component;
 			if (custom) {
@@ -463,27 +489,32 @@ export function createToolDisplayRenderers(
 				component,
 				options.expanded ? cfg.expandedPreviewMaxLines || 20000 : cfg.previewLines + 1,
 			);
-			if (!inputCapped) return guarded;
-			return {
-				invalidate() {
-					guarded.invalidate();
-				},
-				render(width) {
-					const safeWidthValue = safeWidth(width);
-					if (!safeWidthValue) return [];
-					return [
-						...guarded.render(safeWidthValue),
-						theme.fg(
-							"warning",
-							truncateToWidth(
-								"… (display input capped; counts cover bounded preview)",
-								safeWidthValue,
-								"",
+			if (!inputCapped) return roundedWrap(guarded, "result", theme, ctx);
+			return roundedWrap(
+				{
+					invalidate() {
+						guarded.invalidate();
+					},
+					render(width) {
+						const safeWidthValue = safeWidth(width);
+						if (!safeWidthValue) return [];
+						return [
+							...guarded.render(safeWidthValue),
+							theme.fg(
+								"warning",
+								truncateToWidth(
+									"… (display input capped; counts cover bounded preview)",
+									safeWidthValue,
+									"",
+								),
 							),
-						),
-					];
+						];
+					},
 				},
-			};
+				"result",
+				theme,
+				ctx,
+			);
 		},
 	};
 }

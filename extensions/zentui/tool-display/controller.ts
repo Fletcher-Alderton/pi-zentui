@@ -249,6 +249,7 @@ export function createToolDisplayController(
 				config.mcpOutputMode,
 				config.bashOutputMode,
 				config.bashLivePreviewMode,
+				config.roundedCorners,
 				config.bashSyntax,
 				config.bashCommandPreviewLines,
 				config.previewLines,
@@ -373,8 +374,15 @@ export function createToolDisplayController(
 			return slot.wrapper;
 		};
 		return {
-			// Newly owned rows use upstream native cards; existing shells need host rebuild to release.
-			renderShell: "default",
+			// Rounded corners need the self shell (renderer owns framing); existing rows
+			// keep the shell they were created with until the host rebuilds them.
+			renderShell: (() => {
+				try {
+					return getConfig().roundedCorners ? "self" : "default";
+				} catch {
+					return "default";
+				}
+			})(),
 			renderCall(args, theme, context) {
 				const row = rowFor(context.state);
 				const current = next();
