@@ -1566,9 +1566,7 @@ function liftSlashCommand(text: string): { commandText: string; remainder: strin
 		const tokenStart = m.index + m[0].length - m[1].length - 1;
 		const tokenEnd = tokenStart + 1 + m[1].length;
 		const args = text.slice(tokenEnd).trim();
-		const remainder = `${text.slice(0, tokenStart)}${text.slice(tokenEnd)}`
-			.replace(/\s+/g, " ")
-			.trim();
+		const remainder = text.slice(0, tokenStart).trim();
 		return { commandText: args ? `/${m[1]} ${args}` : `/${m[1]}`, remainder };
 	}
 	return null;
