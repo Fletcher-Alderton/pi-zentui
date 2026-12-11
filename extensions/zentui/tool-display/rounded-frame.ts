@@ -95,22 +95,14 @@ function stateText(theme: Theme, token: BgToken, text: string): string {
 	}
 }
 
-/** Foreground sequence matching a background open (48;5;n / 48;2;… → 38;…). */
-function fgOpenFromBg(open: string): string {
-	return open.replace(/\[48([;:])/, "[38$1");
-}
-
 /**
- * One corner cell: a three-quadrant block glyph (▟▙▜▛) in the fill colour
- * on the terminal's default background (49m). The cell is filled except
- * the outer quadrant, so the coloured shape's corner notch is a quarter
- * cell instead of a full-cell step — the finest sub-cell rounding the
- * grid can express with widely supported glyphs. Walls and runs keep
- * state-coloured border glyphs over the fill (the standard construction).
+ * One corner cell: a standard rounded border glyph (╭╮╰╯) in the state
+ * foreground over the state fill — the construction every TUI toolkit
+ * uses. Sub-cell quadrant/sextant corners and fill-silhouette tricks
+ * were tried and read worse at one cell; the contrasting stroke is
+ * what makes the rounding legible.
  */
 function cornerCell(theme: Theme, token: BgToken, open: string, glyph: string): string {
-	const fgOpen = fgOpenFromBg(open);
-	if (fgOpen && fgOpen !== open) return `\x1b[49m${fgOpen}${glyph}\x1b[0m`;
 	return paint(theme, token, open, stateText(theme, token, glyph));
 }
 
@@ -146,7 +138,7 @@ export function roundedToolComponent(
 			const rows: string[] = [];
 			if (role === "call") {
 				rows.push(
-					`${cornerCell(theme, token, open, "▟")}${run}${cornerCell(theme, token, open, "▙")}`,
+					`${cornerCell(theme, token, open, "╭")}${run}${cornerCell(theme, token, open, "╮")}`,
 				);
 			}
 			for (const line of inner.render(innerWidth)) {
@@ -158,7 +150,7 @@ export function roundedToolComponent(
 			}
 			if (role === "result" || !state.hasResult) {
 				rows.push(
-					`${cornerCell(theme, token, open, "▜")}${run}${cornerCell(theme, token, open, "▛")}`,
+					`${cornerCell(theme, token, open, "╰")}${run}${cornerCell(theme, token, open, "╯")}`,
 				);
 				// One blank row after a finished result: breathing room before
 				// whatever follows (usually the final assistant reply).
