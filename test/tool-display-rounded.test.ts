@@ -11,7 +11,7 @@ import { toolRenderContextDefaults } from "./tool-display-context-fixture.js";
 // Rounded self-shell tool cards: coloured tool backgrounds kept, corners rounded.
 
 const theme = {
-	fg: (_token: string, text: string) => text,
+	fg: (_token: string, text: string) => `\x1b[38;5;99m${text}\x1b[39m`,
 	bold: (text: string) => text,
 	bg: (token: string, text: string) => {
 		const code =
@@ -82,17 +82,19 @@ describe("rounded tool corners", () => {
 		const allPlain = [...callLines, ...resultLines].join("\n");
 		expect(allPlain).not.toContain("│");
 		expect(allPlain).not.toContain("─");
-		expect(resultLines[resultLines.length - 1]).toMatch(/^╰ +╯$/);
-		expect(resultLines.slice(0, -1).every((line) => !line.endsWith("│"))).toBe(true);
+		expect(resultLines[resultLines.length - 2]).toMatch(/^╰ +╯$/);
+		// One blank row trails a finished result (spacing before following text).
+		expect(resultLines[resultLines.length - 1]).toBe("");
+		expect(resultLines.slice(0, -2).every((line) => !line.endsWith("│"))).toBe(true);
 		const rawCall = call?.render(40) ?? [];
 		const rawResult = result?.render(40) ?? [];
-		for (const line of [...rawCall, ...rawResult]) expect(visibleWidth(line)).toBe(40);
+		for (const line of [...rawCall, ...rawResult]) if (line) expect(visibleWidth(line)).toBe(40);
 		// Success background is kept (48;5;200 in the stub theme).
 		const raw = [...rawCall, ...rawResult].join("\n");
 		expect(raw).toContain("48;5;200");
-		// Corner cells stroke the curve in the fill colour on the default
-		// background, so the fill silhouette itself is rounded.
-		expect(raw).toContain("\x1b[49m\x1b[38;5;200m╭");
+		// Corner cells stroke the curve in a darker matching foreground on
+		// the default background, so the rounding reads without a full line.
+		expect(raw).toContain("\x1b[49m\x1b[38;5;99m╭");
 		expect(raw).toContain("╯");
 	});
 

@@ -9,8 +9,8 @@ import { safeWidth } from "./bounds.ts";
  * theme tool background. With `renderShell: "self"` the renderer owns that
  * framing, so this wrapper paints the same background colours itself
  * (pending/error/success, mirroring the host choice) as one filled shape
- * whose corners are rounded: corner cells stroke the curve in the fill
- * colour on the default background, and walls/runs are solid fill cells
+ * whose corners are rounded: corner cells stroke the curve in a darker
+ * matching foreground on the default background, and walls/runs are solid fill cells
  * with no border glyphs. The call component draws the top corners and the
  * result component the bottom corners; both share one host state object,
  * which the result renderer marks before any component renders, so the
@@ -86,20 +86,27 @@ function borderText(theme: Theme, text: string): string {
 	}
 }
 
-/** Foreground sequence matching a background open (48;5;n / 48;2;… → 38;…). */
-function fgOpenFromBg(open: string): string {
-	return open.replace(/\[48([;:])/, "[38$1");
+type FgToken = "success" | "muted" | "error";
+
+/** Darker matching foreground for the corner arcs (fill colours are too
+ * pale on the surrounding background for a fill-coloured curve to read). */
+function fgTokenFor(token: BgToken): FgToken {
+	if (token === "toolErrorBg") return "error";
+	if (token === "toolPendingBg") return "muted";
+	return "success";
 }
 
 /**
- * One corner cell: the curve stroked in the fill colour on the terminal's
- * default background (49m), so the filled silhouette itself is rounded and
- * no contrasting border line appears. Falls back to the accent-on-fill
- * glyph when the theme exposes no extractable background colour.
+ * One corner cell: the curve stroked in the matching darker foreground on
+ * the terminal's default background (49m), so the filled silhouette reads
+ * as rounded at the corners without a full border line. Falls back to the
+ * accent-on-fill glyph when the theme exposes no foreground colour.
  */
 function cornerCell(theme: Theme, token: BgToken, open: string, glyph: string): string {
-	const fgOpen = fgOpenFromBg(open);
-	if (fgOpen && fgOpen !== open) return `\x1b[49m${fgOpen}${glyph}\x1b[0m`;
+	try {
+		const arc = theme.fg(fgTokenFor(token), glyph);
+		if (arc && arc !== glyph) return `\x1b[49m${arc}\x1b[0m`;
+	} catch {}
 	return paint(theme, token, open, borderText(theme, glyph));
 }
 
@@ -145,6 +152,9 @@ export function roundedToolComponent(
 				rows.push(
 					`${cornerCell(theme, token, open, "╰")}${run}${cornerCell(theme, token, open, "╯")}`,
 				);
+				// One blank row after a finished result: breathing room before
+				// whatever follows (usually the final assistant reply).
+				if (role === "result") rows.push("");
 			}
 			return rows;
 		},
