@@ -82,7 +82,7 @@ async function emit(handlers: Map<string, Handler[]>, event: string, ctx: unknow
 }
 
 describe("session config loading", () => {
-	it("does not read at registration, loads exactly once per start, and observes external changes", async () => {
+	it("reads once at registration and once per start, and observes external changes", async () => {
 		mocks.loadConfig.mockClear();
 		mocks.config = config(false);
 		const handlers = new Map<string, Handler[]>();
@@ -97,18 +97,18 @@ describe("session config loading", () => {
 			registerEntryRenderer() {},
 			getThinkingLevel: () => "off",
 		} as never);
-		expect(mocks.loadConfig).not.toHaveBeenCalled();
+		expect(mocks.loadConfig).toHaveBeenCalledTimes(1);
 
 		const harness = context();
 		const native = AssistantMessageComponent.prototype.updateContent;
 		await emit(handlers, "session_start", harness.ctx);
-		expect(mocks.loadConfig).toHaveBeenCalledTimes(1);
+		expect(mocks.loadConfig).toHaveBeenCalledTimes(2);
 		expect(AssistantMessageComponent.prototype.updateContent).toBe(native);
 		await emit(handlers, "session_shutdown", harness.ctx);
 
 		mocks.config = config(true);
 		await emit(handlers, "session_start", harness.ctx);
-		expect(mocks.loadConfig).toHaveBeenCalledTimes(2);
+		expect(mocks.loadConfig).toHaveBeenCalledTimes(3);
 		expect(AssistantMessageComponent.prototype.updateContent).not.toBe(native);
 		expect(command).toBeDefined();
 		await command?.handler("", harness.ctx);

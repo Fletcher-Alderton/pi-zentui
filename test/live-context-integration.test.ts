@@ -126,7 +126,8 @@ function persistedEntry(
 }
 
 function loadExtension(config?: PolishedTuiConfig) {
-	if (config) vi.mocked(loadConfig).mockReturnValueOnce(config);
+	// Registration reads the disk snapshot once; session_start reads again.
+	if (config) vi.mocked(loadConfig).mockReturnValueOnce(config).mockReturnValueOnce(config);
 	const handlers = new Map<string, Handler[]>();
 	zentui({
 		on(name: string, handler: Handler) {
