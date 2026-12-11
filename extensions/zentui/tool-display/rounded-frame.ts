@@ -8,11 +8,13 @@ import { safeWidth } from "./bounds.ts";
  * Pi's default shell wraps call and result in a square `Box` filled with the
  * theme tool background. With `renderShell: "self"` the renderer owns that
  * framing, so this wrapper paints the same background colours itself
- * (pending/error/success, mirroring the host choice) inside `╭╮╰╯` borders.
- * The call component draws the top border and the result component the
- * bottom border; both share one host state object, which the result
- * renderer marks before any component renders, so the call component knows
- * whether a result will close the box.
+ * (pending/error/success, mirroring the host choice) as one filled shape
+ * whose corners are rounded: corner cells stroke the curve in the fill
+ * colour on the default background, and walls/runs are solid fill cells
+ * with no border glyphs. The call component draws the top corners and the
+ * result component the bottom corners; both share one host state object,
+ * which the result renderer marks before any component renders, so the
+ * call component knows whether a result will close the box.
  */
 export interface RoundedToolState {
 	hasResult: boolean;
@@ -84,6 +86,23 @@ function borderText(theme: Theme, text: string): string {
 	}
 }
 
+/** Foreground sequence matching a background open (48;5;n / 48;2;… → 38;…). */
+function fgOpenFromBg(open: string): string {
+	return open.replace(/\[48([;:])/, "[38$1");
+}
+
+/**
+ * One corner cell: the curve stroked in the fill colour on the terminal's
+ * default background (49m), so the filled silhouette itself is rounded and
+ * no contrasting border line appears. Falls back to the accent-on-fill
+ * glyph when the theme exposes no extractable background colour.
+ */
+function cornerCell(theme: Theme, token: BgToken, open: string, glyph: string): string {
+	const fgOpen = fgOpenFromBg(open);
+	if (fgOpen && fgOpen !== open) return `\x1b[49m${fgOpen}${glyph}\x1b[0m`;
+	return paint(theme, token, open, borderText(theme, glyph));
+}
+
 export function roundedToolComponent(
 	inner: Component,
 	role: "call" | "result",
@@ -103,21 +122,29 @@ export function roundedToolComponent(
 			if (!state || innerWidth < 1) return inner.render(width);
 			const token = bgTokenFor(state);
 			const open = bgOpen(theme, token);
-			const side = borderText(theme, "│");
+			// Walls and top/bottom runs are solid fill cells with no glyph
+			// strokes, so the box reads as one filled shape with rounded
+			// corners rather than a line drawn around a fill.
+			const wall = paint(theme, token, open, " ");
+			const run = paint(theme, token, open, " ".repeat(Math.max(0, width - 2)));
 			const padding = " ".repeat(pad);
 			const rows: string[] = [];
 			if (role === "call") {
-				rows.push(paint(theme, token, open, borderText(theme, `╭${"─".repeat(width - 2)}╮`)));
+				rows.push(
+					`${cornerCell(theme, token, open, "╭")}${run}${cornerCell(theme, token, open, "╮")}`,
+				);
 			}
 			for (const line of inner.render(innerWidth)) {
 				const clipped =
 					visibleWidth(line) > innerWidth ? truncateToWidth(line, innerWidth, "") : line;
 				const missing = innerWidth - visibleWidth(clipped);
 				const filled = missing > 0 ? clipped + " ".repeat(missing) : clipped;
-				rows.push(paint(theme, token, open, `${side}${padding}${filled}${padding}${side}`));
+				rows.push(`${wall}${paint(theme, token, open, `${padding}${filled}${padding}`)}${wall}`);
 			}
 			if (role === "result" || !state.hasResult) {
-				rows.push(paint(theme, token, open, borderText(theme, `╰${"─".repeat(width - 2)}╯`)));
+				rows.push(
+					`${cornerCell(theme, token, open, "╰")}${run}${cornerCell(theme, token, open, "╯")}`,
+				);
 			}
 			return rows;
 		},
