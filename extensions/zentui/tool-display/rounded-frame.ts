@@ -78,30 +78,34 @@ function paint(theme: Theme, token: BgToken, open: string, text: string): string
 	}
 }
 
-function borderText(theme: Theme, text: string): string {
+type FgToken = "success" | "muted" | "error";
+
+/** Border-glyph foreground matching the fill state (green/red/grey), so the
+ * rounded outline colour-codes the outcome like the fill does. */
+function fgTokenFor(token: BgToken): FgToken {
+	if (token === "toolErrorBg") return "error";
+	if (token === "toolPendingBg") return "muted";
+	return "success";
+}
+
+function stateText(theme: Theme, token: BgToken, text: string): string {
 	try {
-		return theme.fg("accent", text);
+		return theme.fg(fgTokenFor(token), text);
 	} catch {
 		return text;
 	}
 }
 
-/** Foreground sequence matching a background open (48;5;n / 48;2;… → 38;…). */
-function fgOpenFromBg(open: string): string {
-	return open.replace(/\[48([;:])/, "[38$1");
-}
-
 /**
- * One corner cell: a filled triangle (◢◣◥◤) in the fill colour on the
- * terminal's default background (49m), so the coloured shape itself has
- * chamfered corners — at one cell, a filled chamfer reads far better than
- * a thin arc stroke, and no border line appears anywhere. Falls back to
- * the accent-on-fill glyph when the theme exposes no background colour.
+ * Standard terminal rounded box: border glyphs (╭╮╰╯─│) in the state
+ * foreground painted over the state background fill. Cells are rectangles,
+ * so the curve can only ever be shown by a contrasting stroke glyph in the
+ * corner cell — every TUI toolkit (lipgloss, Textual, Ratatui) does it this
+ * way; fill-silhouette rounding beyond a one-cell chamfer is not something
+ * the cell grid can express.
  */
 function cornerCell(theme: Theme, token: BgToken, open: string, glyph: string): string {
-	const fgOpen = fgOpenFromBg(open);
-	if (fgOpen && fgOpen !== open) return `\x1b[49m${fgOpen}${glyph}\x1b[0m`;
-	return paint(theme, token, open, borderText(theme, glyph));
+	return paint(theme, token, open, stateText(theme, token, glyph));
 }
 
 export function roundedToolComponent(
@@ -123,16 +127,20 @@ export function roundedToolComponent(
 			if (!state || innerWidth < 1) return inner.render(width);
 			const token = bgTokenFor(state);
 			const open = bgOpen(theme, token);
-			// Walls and top/bottom runs are solid fill cells with no glyph
-			// strokes, so the box reads as one filled shape with rounded
-			// corners rather than a line drawn around a fill.
-			const wall = paint(theme, token, open, " ");
-			const run = paint(theme, token, open, " ".repeat(Math.max(0, width - 2)));
+			// Border glyphs in the state foreground over the state fill:
+			// green outline on success, red on error, muted while pending.
+			const wall = paint(theme, token, open, stateText(theme, token, "│"));
+			const run = paint(
+				theme,
+				token,
+				open,
+				stateText(theme, token, "─".repeat(Math.max(0, width - 2))),
+			);
 			const padding = " ".repeat(pad);
 			const rows: string[] = [];
 			if (role === "call") {
 				rows.push(
-					`${cornerCell(theme, token, open, "◢")}${run}${cornerCell(theme, token, open, "◣")}`,
+					`${cornerCell(theme, token, open, "╭")}${run}${cornerCell(theme, token, open, "╮")}`,
 				);
 			}
 			for (const line of inner.render(innerWidth)) {
@@ -144,7 +152,7 @@ export function roundedToolComponent(
 			}
 			if (role === "result" || !state.hasResult) {
 				rows.push(
-					`${cornerCell(theme, token, open, "◥")}${run}${cornerCell(theme, token, open, "◤")}`,
+					`${cornerCell(theme, token, open, "╰")}${run}${cornerCell(theme, token, open, "╯")}`,
 				);
 				// One blank row after a finished result: breathing room before
 				// whatever follows (usually the final assistant reply).

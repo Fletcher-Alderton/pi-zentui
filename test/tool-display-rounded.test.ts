@@ -11,7 +11,17 @@ import { toolRenderContextDefaults } from "./tool-display-context-fixture.js";
 // Rounded self-shell tool cards: coloured tool backgrounds kept, corners rounded.
 
 const theme = {
-	fg: (_token: string, text: string) => `\x1b[38;5;99m${text}\x1b[39m`,
+	fg: (token: string, text: string) => {
+		const code =
+			token === "success"
+				? "38;5;46"
+				: token === "error"
+					? "38;5;196"
+					: token === "muted"
+						? "38;5;244"
+						: "38;5;99";
+		return `\x1b[${code}m${text}\x1b[39m`;
+	},
 	bold: (text: string) => text,
 	bg: (token: string, text: string) => {
 		const code =
@@ -75,27 +85,26 @@ describe("rounded tool corners", () => {
 		const { call, result } = renderCallAndResult(renderer, ctx, "1\n2\n3");
 		const callLines = plain(call?.render(40));
 		const resultLines = plain(result?.render(40));
-		expect(callLines[0]).toMatch(/^◢ +◣$/);
-		expect(callLines.some((line) => line.startsWith("◥"))).toBe(false);
-		// No border line: walls are solid fill cells (plain spaces).
-		expect(callLines.slice(1).every((line) => line.startsWith(" "))).toBe(true);
+		expect(callLines[0]).toMatch(/^╭─+╮$/);
+		expect(callLines.some((line) => line.startsWith("╰"))).toBe(false);
+		expect(callLines.slice(1).every((line) => line.startsWith("│"))).toBe(true);
 		const allPlain = [...callLines, ...resultLines].join("\n");
-		expect(allPlain).not.toContain("│");
-		expect(allPlain).not.toContain("─");
-		expect(resultLines[resultLines.length - 2]).toMatch(/^◥ +◤$/);
+		expect(allPlain).toContain("│");
+		expect(allPlain).toContain("─");
+		expect(resultLines[resultLines.length - 2]).toMatch(/^╰─+╯$/);
 		// One blank row trails a finished result (spacing before following text).
 		expect(resultLines[resultLines.length - 1]).toBe("");
-		expect(resultLines.slice(0, -2).every((line) => !line.endsWith("│"))).toBe(true);
+		expect(resultLines.slice(0, -2).every((line) => line.endsWith("│"))).toBe(true);
 		const rawCall = call?.render(40) ?? [];
 		const rawResult = result?.render(40) ?? [];
 		for (const line of [...rawCall, ...rawResult]) if (line) expect(visibleWidth(line)).toBe(40);
 		// Success background is kept (48;5;200 in the stub theme).
 		const raw = [...rawCall, ...rawResult].join("\n");
 		expect(raw).toContain("48;5;200");
-		// Corner cells are filled chamfer triangles in the fill colour on
-		// the default background: the shape itself has cut corners.
-		expect(raw).toContain("\x1b[49m\x1b[38;5;200m◢");
-		expect(raw).toContain("◤");
+		// Border glyphs use the state foreground (success green here) over
+		// the success fill, the standard rounded-box construction.
+		expect(raw).toContain("\x1b[38;5;46m╭");
+		expect(raw).toContain("╯");
 	});
 
 	it("closes the box on the call component while no result has been marked", () => {
@@ -103,8 +112,8 @@ describe("rounded tool corners", () => {
 		const ctx = context({ command: "seq 1 3" });
 		const call = renderer.renderCall?.({ command: "seq 1 3" }, theme, ctx);
 		const lines = plain(call?.render(40));
-		expect(lines[0]).toMatch(/^◢/);
-		expect(lines[lines.length - 1]).toMatch(/^◥ +◤$/);
+		expect(lines[0]).toMatch(/^╭/);
+		expect(lines[lines.length - 1]).toMatch(/^╰─+╯$/);
 	});
 
 	it("paints pending background while partial and error background on failure", () => {

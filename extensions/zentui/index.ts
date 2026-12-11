@@ -2079,6 +2079,56 @@ export default function (pi: ExtensionAPI, host: ZentuiHost = {}) {
 						config,
 						currentConfig.colors,
 					);
+					try {
+						// Shared with pi-tidy's final-reply frame: when tidy's
+						// border integration is active it renders these stats
+						// into the frame border instead of the separate entry.
+						// Keyed by the final assistant message's timestamp so
+						// restored frames only ever show their own turn's stats.
+						const shared = globalThis as unknown as Record<symbol, unknown>;
+						const stats = {
+							durationMs: settled.summary.durationMs,
+							thoughtDurationMs: settled.summary.thoughtDurationMs,
+							input: settled.summary.input,
+							output: settled.summary.output,
+							averageTokenRate: averageTokenRate ?? null,
+						};
+						shared[Symbol.for("zentui:turnSummaryStats")] = stats;
+						let key: number | undefined;
+						try {
+							const branch = (
+								ctx.sessionManager as unknown as {
+									getBranch?: () => unknown[];
+								}
+							)?.getBranch?.();
+							if (Array.isArray(branch)) {
+								for (let i = branch.length - 1; i >= 0; i--) {
+									const entry = branch[i] as {
+										type?: unknown;
+										message?: { role?: unknown; timestamp?: unknown };
+										role?: unknown;
+										timestamp?: unknown;
+									};
+									const msg = entry?.type === "message" ? entry.message : entry;
+									if (msg?.role === "assistant" && typeof msg.timestamp === "number") {
+										key = msg.timestamp;
+										break;
+									}
+								}
+							}
+						} catch {}
+						if (key !== undefined) {
+							const byTs = (shared[Symbol.for("zentui:turnSummaryStatsByTs")] ?? {}) as Record<
+								string,
+								typeof stats
+							>;
+							byTs[String(key)] = stats;
+							const keys = Object.keys(byTs);
+							if (keys.length > 50) for (const k of keys.slice(0, keys.length - 50)) delete byTs[k];
+							shared[Symbol.for("zentui:turnSummaryStatsByTs")] = byTs;
+						}
+						if (shared[Symbol.for("pi-tidy:turnBorderStats")] === true) return;
+					} catch {}
 					pi.appendEntry(TURN_SUMMARY_ENTRY_TYPE, summary);
 				} catch {
 					// A transcript persistence failure must not break settlement cleanup.
