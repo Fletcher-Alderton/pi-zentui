@@ -80,8 +80,7 @@ function paint(theme: Theme, token: BgToken, open: string, text: string): string
 
 type FgToken = "success" | "muted" | "error";
 
-/** Border-glyph foreground matching the fill state (green/red/grey), so the
- * rounded outline colour-codes the outcome like the fill does. */
+/** Border-glyph foreground matching the fill state (green/red/grey). */
 function fgTokenFor(token: BgToken): FgToken {
 	if (token === "toolErrorBg") return "error";
 	if (token === "toolPendingBg") return "muted";
@@ -96,15 +95,22 @@ function stateText(theme: Theme, token: BgToken, text: string): string {
 	}
 }
 
+/** Foreground sequence matching a background open (48;5;n / 48;2;… → 38;…). */
+function fgOpenFromBg(open: string): string {
+	return open.replace(/\[48([;:])/, "[38$1");
+}
+
 /**
- * Standard terminal rounded box: border glyphs (╭╮╰╯─│) in the state
- * foreground painted over the state background fill. Cells are rectangles,
- * so the curve can only ever be shown by a contrasting stroke glyph in the
- * corner cell — every TUI toolkit (lipgloss, Textual, Ratatui) does it this
- * way; fill-silhouette rounding beyond a one-cell chamfer is not something
- * the cell grid can express.
+ * One corner cell: a three-quadrant block glyph (▟▙▜▛) in the fill colour
+ * on the terminal's default background (49m). The cell is filled except
+ * the outer quadrant, so the coloured shape's corner notch is a quarter
+ * cell instead of a full-cell step — the finest sub-cell rounding the
+ * grid can express with widely supported glyphs. Walls and runs keep
+ * state-coloured border glyphs over the fill (the standard construction).
  */
 function cornerCell(theme: Theme, token: BgToken, open: string, glyph: string): string {
+	const fgOpen = fgOpenFromBg(open);
+	if (fgOpen && fgOpen !== open) return `\x1b[49m${fgOpen}${glyph}\x1b[0m`;
 	return paint(theme, token, open, stateText(theme, token, glyph));
 }
 
@@ -140,7 +146,7 @@ export function roundedToolComponent(
 			const rows: string[] = [];
 			if (role === "call") {
 				rows.push(
-					`${cornerCell(theme, token, open, "╭")}${run}${cornerCell(theme, token, open, "╮")}`,
+					`${cornerCell(theme, token, open, "▟")}${run}${cornerCell(theme, token, open, "▙")}`,
 				);
 			}
 			for (const line of inner.render(innerWidth)) {
@@ -152,7 +158,7 @@ export function roundedToolComponent(
 			}
 			if (role === "result" || !state.hasResult) {
 				rows.push(
-					`${cornerCell(theme, token, open, "╰")}${run}${cornerCell(theme, token, open, "╯")}`,
+					`${cornerCell(theme, token, open, "▜")}${run}${cornerCell(theme, token, open, "▛")}`,
 				);
 				// One blank row after a finished result: breathing room before
 				// whatever follows (usually the final assistant reply).

@@ -85,13 +85,13 @@ describe("rounded tool corners", () => {
 		const { call, result } = renderCallAndResult(renderer, ctx, "1\n2\n3");
 		const callLines = plain(call?.render(40));
 		const resultLines = plain(result?.render(40));
-		expect(callLines[0]).toMatch(/^╭─+╮$/);
-		expect(callLines.some((line) => line.startsWith("╰"))).toBe(false);
+		expect(callLines[0]).toMatch(/^▟─+▙$/);
+		expect(callLines.some((line) => line.startsWith("▜"))).toBe(false);
 		expect(callLines.slice(1).every((line) => line.startsWith("│"))).toBe(true);
 		const allPlain = [...callLines, ...resultLines].join("\n");
 		expect(allPlain).toContain("│");
 		expect(allPlain).toContain("─");
-		expect(resultLines[resultLines.length - 2]).toMatch(/^╰─+╯$/);
+		expect(resultLines[resultLines.length - 2]).toMatch(/^▜─+▛$/);
 		// One blank row trails a finished result (spacing before following text).
 		expect(resultLines[resultLines.length - 1]).toBe("");
 		expect(resultLines.slice(0, -2).every((line) => line.endsWith("│"))).toBe(true);
@@ -101,10 +101,11 @@ describe("rounded tool corners", () => {
 		// Success background is kept (48;5;200 in the stub theme).
 		const raw = [...rawCall, ...rawResult].join("\n");
 		expect(raw).toContain("48;5;200");
-		// Border glyphs use the state foreground (success green here) over
-		// the success fill, the standard rounded-box construction.
-		expect(raw).toContain("\x1b[38;5;46m╭");
-		expect(raw).toContain("╯");
+		// Walls/runs use the state foreground (success green here); corners
+		// are quadrant blocks in the fill colour on the default background.
+		expect(raw).toContain("\x1b[38;5;46m│");
+		expect(raw).toContain("\x1b[49m\x1b[38;5;200m▟");
+		expect(raw).toContain("▛");
 	});
 
 	it("closes the box on the call component while no result has been marked", () => {
@@ -112,8 +113,8 @@ describe("rounded tool corners", () => {
 		const ctx = context({ command: "seq 1 3" });
 		const call = renderer.renderCall?.({ command: "seq 1 3" }, theme, ctx);
 		const lines = plain(call?.render(40));
-		expect(lines[0]).toMatch(/^╭/);
-		expect(lines[lines.length - 1]).toMatch(/^╰─+╯$/);
+		expect(lines[0]).toMatch(/^▟/);
+		expect(lines[lines.length - 1]).toMatch(/^▜─+▛$/);
 	});
 
 	it("paints pending background while partial and error background on failure", () => {
