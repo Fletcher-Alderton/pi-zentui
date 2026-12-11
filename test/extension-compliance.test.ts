@@ -5397,7 +5397,15 @@ describe("Pi docs compliance", () => {
 		editor.onEscape = onEscape;
 		editor.actionHandlers = actionHandlers;
 
-		expect(base.onSubmit).toBe(onSubmit);
+		// onSubmit is wrapped to lift mid-draft slash commands; plain text
+		// delegates unchanged, and a lifted command restores the remainder.
+		expect(base.onSubmit).not.toBe(onSubmit);
+		base.onSubmit?.("plain text");
+		expect(onSubmit).toHaveBeenCalledWith("plain text");
+		base.setText = vi.fn();
+		base.onSubmit?.("draft /model sonnet hi");
+		expect(base.setText).toHaveBeenCalledWith("draft");
+		expect(onSubmit).toHaveBeenLastCalledWith("/model sonnet hi");
 		expect(base.onEscape).toBe(onEscape);
 		expect(base.actionHandlers).toBe(actionHandlers);
 	});

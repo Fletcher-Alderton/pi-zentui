@@ -120,7 +120,12 @@ import { createToolDisplayController } from "./tool-display/controller.ts";
 import { nativeToolRenderers, toolDisplayHighlighter } from "./tool-display/host.ts";
 import { PendingPreimages } from "./tool-display/pending.ts";
 import { TurnSummaryRateTracker } from "./turn-summary-rate.ts";
-import { editorWantsContext, PolishedEditor, WrappedPolishedEditor } from "./ui.ts";
+import {
+	editorWantsContext,
+	PolishedEditor,
+	setSlashCommandNamesProvider,
+	WrappedPolishedEditor,
+} from "./ui.ts";
 import { installUserMessageStyle, removeUserMessageStyle } from "./user-message.ts";
 import { AgentDurationClock, WorkingLineController } from "./working-line.ts";
 import { WorkingLineExtensionSegments } from "./working-line-extension-segments.ts";
@@ -2135,6 +2140,17 @@ export default function (pi: ExtensionAPI, host: ZentuiHost = {}) {
 				}
 			}
 		});
+	// Slash commands anywhere in the draft are lifted by the editor
+	// wrapper (ui.ts); give it the live command list to match against.
+	if (!host.skinOnly) {
+		setSlashCommandNamesProvider(() => {
+			try {
+				return pi.getCommands().map((c) => c.name);
+			} catch {
+				return [];
+			}
+		});
+	}
 	pi.on("tool_execution_start", (event, ctx) => {
 		if (!host.skinOnly && sessionLifecycle.isCurrent() && isTuiContext(ctx))
 			toolDisplay.observePending(event, ctx.cwd);

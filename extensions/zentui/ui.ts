@@ -1273,6 +1273,33 @@ export class PolishedEditor extends MacPromptEditor {
 		);
 		// OMP accepts the legacy constructor but ignores its options argument.
 		this.setPaddingX(0);
+		// Lift mid-draft slash commands into real command dispatches: wrap
+		// the host-assigned onSubmit so a known /command token anywhere in
+		// the submission executes, with the remainder restored as the draft.
+		{
+			let submitHandler: ((text: string) => void) | undefined;
+			Object.defineProperty(this, "onSubmit", {
+				configurable: true,
+				enumerable: true,
+				get: () => submitHandler,
+				set: (value: ((text: string) => void) | undefined) => {
+					submitHandler = !value
+						? value
+						: (text: string) => {
+								try {
+									const lifted = liftSlashCommand(text);
+									if (lifted) {
+										try {
+											this.setText(lifted.remainder);
+										} catch {}
+										return value(lifted.commandText);
+									}
+								} catch {}
+								return value(text);
+							};
+				},
+			});
+		}
 		this.borderColor = (text: string) => safeThemeFg(uiTheme, "border", text);
 		this.uiTheme = uiTheme;
 		this.getConfig = getConfig;
@@ -1487,6 +1514,66 @@ export class PolishedEditor extends MacPromptEditor {
 	}
 }
 
+const BUILTIN_SLASH_COMMANDS = [
+	"model",
+	"settings",
+	"new",
+	"resume",
+	"reload",
+	"quit",
+	"compact",
+	"fork",
+	"clone",
+	"tree",
+	"hotkeys",
+	"login",
+	"logout",
+	"share",
+	"export",
+	"copy",
+	"name",
+	"session",
+	"thinking",
+	"cycle",
+	"scoped-models",
+	"import",
+	"changelog",
+	"debug",
+];
+
+let slashCommandNamesProvider: (() => Iterable<string>) | undefined;
+
+/** Registered by the extension entry point with pi.getCommands(). */
+export function setSlashCommandNamesProvider(fn: (() => Iterable<string>) | undefined): void {
+	slashCommandNamesProvider = fn;
+}
+
+/**
+ * Pi only dispatches a slash command when the submission starts with it.
+ * If a known command token appears later in the draft, lift it out so the
+ * host executes it, leaving the rest in the editor as a restored draft.
+ */
+function liftSlashCommand(text: string): { commandText: string; remainder: string } | null {
+	if (!text || text.startsWith("/")) return null;
+	const names = new Set<string>(BUILTIN_SLASH_COMMANDS);
+	try {
+		for (const n of slashCommandNamesProvider?.() ?? []) names.add(n);
+	} catch {}
+	const re = /(?:^|\s)\/([a-zA-Z][a-zA-Z0-9_-]*)/g;
+	let m: RegExpExecArray | null;
+	while ((m = re.exec(text)) !== null) {
+		if (!names.has(m[1])) continue;
+		const tokenStart = m.index + m[0].length - m[1].length - 1;
+		const tokenEnd = tokenStart + 1 + m[1].length;
+		const args = text.slice(tokenEnd).trim();
+		const remainder = `${text.slice(0, tokenStart)}${text.slice(tokenEnd)}`
+			.replace(/\s+/g, " ")
+			.trim();
+		return { commandText: args ? `/${m[1]} ${args}` : `/${m[1]}`, remainder };
+	}
+	return null;
+}
+
 export class WrappedPolishedEditor implements EditorComponent {
 	declare readonly handleMouse?: EditorMouseHandler;
 	declare readonly addToHistory?: (text: string) => void;
@@ -1556,7 +1643,22 @@ export class WrappedPolishedEditor implements EditorComponent {
 		return this.base.onSubmit;
 	}
 	set onSubmit(value: ((text: string) => void) | undefined) {
-		this.base.onSubmit = value;
+		if (!value) {
+			this.base.onSubmit = value;
+			return;
+		}
+		this.base.onSubmit = (text: string) => {
+			try {
+				const lifted = liftSlashCommand(text);
+				if (lifted) {
+					try {
+						this.base.setText(lifted.remainder);
+					} catch {}
+					return value(lifted.commandText);
+				}
+			} catch {}
+			return value(text);
+		};
 	}
 
 	get onChange(): ((text: string) => void) | undefined {
